@@ -1,12 +1,12 @@
 # Reproducing the July 2021 experiment
 
-The [paper](https://doi.org/10.1016/j.procs.2023.10.601) labels the stock XYZ. The [Yahoo notebook](../BAB%20IV%20%28Yahoo%20API%29.ipynb) records XYZ, a July 19, 2021 cutoff and 4,249 rows. Its first and last predictions agree with the [July 19 archive](../predict/xyz-2021-07-19.csv). The July 20 file is identical.
+The [paper](https://doi.org/10.1016/j.procs.2023.10.601) labels the stock XYZ. The original notebook records 4,249 rows through July 19, 2021. Its first and last predictions agree with the [July 19 archive](../predict/xyz-2021-07-19.csv).
 
 ## Reconstructing the data
 
-The script caches the Yahoo daily response as `out/paper/XYZ.json`. It sorts dates, selects June 8, 2004 through July 19, 2021 inclusive, drops incomplete records and discards adjusted close. It keeps zero-volume rows, as the original notebook did. Some of those days have repeated prices.
+The script reads the file passed to `--csv` first. Without that option it looks for `out/paper/XYZ-2021-07-19.csv`. If neither is available, the script requires the original symbol in the local `PAPER_TICKER` environment variable. It sends that symbol to Yahoo Finance and saves only the verified date and price/volume columns. The public alias XYZ cannot be used to download this series.
 
-The script checks the first and last closes before restoring the price scale used in the paper.
+The script sorts dates, selects June 8, 2004 through July 19, 2021 inclusive, drops incomplete records and discards adjusted close. It keeps zero-volume rows, as the original notebook did. When the first and last closes are 177.5 and 6,005 IDR, the script multiplies prices by five and divides volume by five to restore the paper’s units after a later stock split.
 
 The newer history contains 4,250 observations. The notebook prints the date at every hundredth row. The first discrepancy lies between rows 3,700 and 3,800. The close mean in Figure 6 implies a total of 50,675,175 IDR. For the 4,213 shifted targets, Table 2 implies a variance of $\mathrm{RMSE}^2/(1-R^2)$. Together, these constrain the differences in the sum and sum of squares of the closes.
 
@@ -30,7 +30,7 @@ The reconstructed CSV is `out/paper/XYZ-2021-07-19.csv`. For offline use, pass a
 
 [TechnicalIndicators](../technical_indicators.py) calculates SMA, EMA, SMMA and LWMA for windows of 7 and 30. The notebook’s 13 numeric columns comprise **12 inputs and one target**. The network sees high, low, open, volume and eight moving averages. The current close enters through those averages. The first feature row is July 19, 2004 and its target is July 28, 2004.
 
-The original [training code](../stock_model.py) calculates a scaled target but passes unscaled closes to the model. The reconstruction keeps targets in IDR and fits a single min–max transform on all labeled inputs before the split. Its extrema match those of the full input series for this sample. This lets validation information enter preprocessing. The model selection score should be interpreted with this limitation in mind.
+The original training code passed unscaled closes to the model. The reconstruction keeps targets in IDR and fits a single min–max transform on all labeled inputs before the split. Its extrema match those of the full input series for this sample. This lets validation information enter preprocessing. The model selection score should be interpreted with this limitation in mind.
 
 ## Training and scoring
 
@@ -66,4 +66,4 @@ Each run writes to its own mode directory under `out/paper/`. Repeating a mode r
 
 For the seven unobserved targets, `FigureDate` reproduces the notebook’s July 20–28 labels. `TargetDate` uses July 21–29, the next seven observed Yahoo sessions. No prices after the cutoff are used as inputs or scored targets.
 
-Follow the current installation instructions in the README.
+See the [installation and replay instructions](../README.md#reproduce-the-published-results).

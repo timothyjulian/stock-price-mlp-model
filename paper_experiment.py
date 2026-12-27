@@ -5,9 +5,9 @@
     python paper_experiment.py grid     # search all 135 Table 1 configurations
 
 See README.md for installation and reproduction notes.
-The first run caches Yahoo history in out/paper. Use --csv FILE for an
-offline copy with Date, High, Low, Open, Close and Volume. See load_history
-for the two inferred differences between the current feed and the 2021 data.
+XYZ is the paper's alias. Supply --csv FILE with Date, High, Low, Open,
+Close and Volume, or set PAPER_TICKER privately for a Yahoo download.
+Only the verified price table is cached in out/paper.
 The published scores include training rows. They measure historical fit.
 The paper's MEMPR (Eq. 6) equals WAPE on this positive-price series.
 """
@@ -18,6 +18,7 @@ import os
 import random
 from itertools import product
 from pathlib import Path
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import numpy as np
@@ -30,8 +31,7 @@ from technical_indicators import TechnicalIndicators
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "out" / "paper"
 ARCHIVE = ROOT / "predict" / "xyz-2021-07-19.csv"
-URL = ("https://query1.finance.yahoo.com/v8/finance/chart/XYZ"
-       "?period1=1086480000&period2=1627776000&interval=1d&events=splits")
+CACHE_NAME = "XYZ-2021-07-19.csv"
 START, END = "2004-06-08", "2021-07-19"
 PRICES = ["High", "Low", "Open", "Close"]
 HORIZON = 7
@@ -39,31 +39,36 @@ PUBLISHED = (1000, 2, 0.0001, 100)  # units, hidden layers, learning rate, epoch
 GRID = tuple(product((10, 100, 1000), range(1, 6), (0.0001, 0.001, 0.01), (50, 100, 200)))
 
 
-def yahoo_history(cache):
-    """Read the original Yahoo fields without needing the old datareader endpoint."""
-    if cache.is_file():
-        payload = json.loads(cache.read_bytes())
-    else:
-        request = Request(URL, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+def yahoo_history():
+    """Fetch the private symbol without saving provider metadata."""
+    ticker = os.environ.get("PAPER_TICKER", "").strip()
+    if not ticker or ticker.upper() == "XYZ":
+        raise SystemExit("XYZ is an alias. Supply --csv FILE or set PAPER_TICKER privately.")
+    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(ticker, safe='')}"
+           "?period1=1086480000&period2=1627776000&interval=1d")
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+    try:
         with urlopen(request, timeout=30) as response:
             payload = json.load(response)
+    except (OSError, ValueError):
+        raise ValueError("Yahoo Finance download failed. Check PAPER_TICKER or supply --csv FILE.") from None
     chart = payload["chart"]
     if chart["error"] or not chart["result"]:
-        raise ValueError(f"Yahoo Finance returned {chart['error']}")
+        raise ValueError("No Yahoo Finance history returned. Check PAPER_TICKER or supply --csv FILE.")
     result = chart["result"][0]
     dates = pd.to_datetime(result["timestamp"], unit="s").normalize()
     frame = pd.DataFrame(result["indicators"]["quote"][0], index=dates).rename(columns=str.title)
     frame["Adj Close"] = result["indicators"]["adjclose"][0]["adjclose"]
-    if not cache.exists():
-        cache.write_text(json.dumps(payload), encoding="utf-8")
     return frame
 
 
 def load_history(csv_path=None):
-    if csv_path is None:
-        frame = yahoo_history(OUTPUT / "XYZ.json")
-    else:
+    cache = OUTPUT / CACHE_NAME
+    if csv_path is not None or cache.is_file():
+        csv_path = csv_path if csv_path is not None else cache
         frame = pd.read_csv(csv_path, index_col="Date", parse_dates=["Date"])
+    else:
+        frame = yahoo_history()
     fields = PRICES + ["Volume"]
     required = fields + (["Adj Close"] if "Adj Close" in frame else [])
     frame = frame.sort_index().loc[START:END].dropna(subset=required)
@@ -72,8 +77,7 @@ def load_history(csv_path=None):
     if frame.empty or frame.index.has_duplicates:
         raise ValueError("Expected distinct XYZ trading dates in the paper's date range.")
 
-    # Yahoo retroactively adjusted for XYZ's 5-for-1 split on 2021-10-13.
-    # Check both ends of the series before reversing it. Keep the 2008 split.
+    # Undo a post-sample split only when both endpoints match the adjusted series.
     if tuple(frame["Close"].iloc[[0, -1]]) == (177.5, 6005.0):
         frame[PRICES] *= 5
         frame["Volume"] /= 5
@@ -102,7 +106,7 @@ def load_history(csv_path=None):
 def prepare(history):
     # The notebook's 13 numeric columns are 12 inputs and one shifted close.
     # Match the notebook's scaling before splitting, including validation
-    # rows in the extrema. Keep y in IDR as in stock_model.py.
+    # rows in the extrema. Keep y in IDR as in the original training code.
     rows = TechnicalIndicators().applyAll(history)
     inputs = rows.drop(columns=["Date", "Close"]).to_numpy()
     y = rows["Close"].to_numpy()[HORIZON:]
@@ -281,8 +285,8 @@ def main():
 
     history = load_history(args.csv)
     rows, x, y = prepare(history)
-    if args.csv is None:
-        history.to_csv(OUTPUT / "XYZ-2021-07-19.csv", index=False)
+    if args.csv is None and not (OUTPUT / CACHE_NAME).exists():
+        history.to_csv(OUTPUT / CACHE_NAME, index=False)
     print(f"XYZ {START} to {END} | {len(history)} prices, {len(rows)} inputs, {len(y)} pairs")
     if args.mode == "replay":
         print(f"Replaying {ARCHIVE.name} (no training)")

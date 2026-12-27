@@ -1,11 +1,36 @@
 """Offline checks for the paper experiment. No live quotes or training required."""
 
+import os
 import unittest
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 import paper_experiment as paper
+
+
+class HistoryTest(unittest.TestCase):
+    def test_no_download_without_private_input(self):
+        with TemporaryDirectory() as folder, patch.object(paper, "OUTPUT", Path(folder)), \
+                patch.dict(os.environ, {"PAPER_TICKER": ""}), patch.object(paper, "urlopen") as fetch:
+            with self.assertRaisesRegex(SystemExit, "--csv.*PAPER_TICKER"):
+                paper.load_history()
+            fetch.assert_not_called()
+
+    def test_provider_error_does_not_print_ticker_or_save_raw_response(self):
+        response = BytesIO(b'{"chart":{"error":"unknown PRIVATE","result":null}}')
+        with TemporaryDirectory() as folder, patch.object(paper, "OUTPUT", Path(folder)), \
+                patch.dict(os.environ, {"PAPER_TICKER": "PRIVATE"}), \
+                patch.object(paper, "urlopen", return_value=response) as fetch:
+            with self.assertRaises(ValueError) as error:
+                paper.load_history()
+            self.assertIn("/PRIVATE?", fetch.call_args[0][0].full_url)
+            self.assertNotIn("PRIVATE", str(error.exception))
+            self.assertEqual(list(Path(folder).iterdir()), [])
 
 
 class ErrorMetricsTest(unittest.TestCase):

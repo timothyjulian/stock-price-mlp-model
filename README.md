@@ -1,6 +1,6 @@
 # Stock price prediction with a multilayer perceptron
 
-This repository reconstructs the XYZ experiment from [*Stock Price Prediction Model Using Deep Learning Optimization Based on Technical Analysis Indicators*](https://doi.org/10.1016/j.procs.2023.10.601), published in *Procedia Computer Science* 227 (2023), pp. 939–947.
+This repository reconstructs the experiment in [*Stock Price Prediction Model Using Deep Learning Optimization Based on Technical Analysis Indicators*](https://doi.org/10.1016/j.procs.2023.10.601), published in *Procedia Computer Science* 227 (2023), pp. 939–947. The stock is called **XYZ**, as in the paper.
 
 [`paper_experiment.py`](paper_experiment.py) predicts a single closing price seven trading sessions ahead. It can replay the July 2021 predictions, train the model described in the paper, or search the 135 configurations in Table 1.
 
@@ -10,16 +10,20 @@ Use Python 3.12. From the repository root, create a virtual environment with `py
 
 ```sh
 python -m pip install -r requirements.txt
-python paper_experiment.py
+python -m unittest discover -s tests -v
 ```
 
-The first run downloads [XYZ history from Yahoo Finance](https://finance.yahoo.com/quote/XYZ/history/). It reconstructs the 2021 price series, reads the [archived predictions](predict/xyz-2021-07-19.csv), and checks the calculated metrics against the paper. Replay needs no TensorFlow installation.
+The tests run offline using synthetic prices and the [archived July predictions](predict/xyz-2021-07-19.csv). Replay and training require the original stock’s price history. The public repository omits the ticker and raw market data.
 
-Open `out/paper/replay/` for Figures 7–10, dated predictions, metrics and band coverage. The seven forecasts beyond July 19, 2021 have no actuals in the experiment and are excluded from scoring. To rerun offline, keep the cached history or supply a saved copy.
+To reproduce Table 2, supply a local CSV with `Date,High,Low,Open,Close,Volume` for June 8, 2004 through July 19, 2021. Replace the example path with your own.
 
 ```sh
-python paper_experiment.py replay --csv out/paper/XYZ-2021-07-19.csv
+python paper_experiment.py replay --csv path/to/history.csv
 ```
+
+If you know the original symbol, you can instead set the `PAPER_TICKER` environment variable privately and run `python paper_experiment.py`. The script fetches Yahoo Finance history and caches the verified prices in `out/paper/XYZ-2021-07-19.csv` for future offline runs. Use the same input options for training or grid search.
+
+Replay checks the recalculated metrics against the paper without installing TensorFlow. Open `out/paper/replay/` for Figures 7–10, dated predictions, metrics and band coverage. The seven forecasts beyond July 19, 2021 have no actuals in the experiment and are excluded from scoring.
 
 ### Archived results
 
@@ -31,7 +35,7 @@ python paper_experiment.py replay --csv out/paper/XYZ-2021-07-19.csv
 | MAPE | 3.349824% |
 | MEMPR (WAPE) | 2.917894% |
 
-These are **full-series scores that include training observations**. The repository contains the July predictions, but the saved XYZ weights yield different predictions and the original raw download is missing. Two historical data differences were inferred using published statistics, so the exact match checks the reconstruction and does not independently validate the model. [Reproduction notes](docs/reproduction.md) explain the data changes, dates, training split and assumptions.
+These are **full-series scores that include training observations**. The July predictions survived, but the corresponding weights and original raw download are missing. Two historical data differences were inferred using published statistics, so the exact match checks the reconstruction and does not independently validate the model. [Reproduction notes](docs/reproduction.md) explain the data changes, dates, training split and assumptions.
 
 ![Reconstructed Figure 10. Actual closes in blue, seven-session forecasts in orange, and the shaded WAPE band.](docs/figure-10.png)
 
@@ -41,12 +45,12 @@ These are **full-series scores that include training observations**. The reposit
 
 ```sh
 python -m pip install -r requirements-train.txt
-python paper_experiment.py train --seed 2021
+python paper_experiment.py train --csv path/to/history.csv --seed 2021
 ```
 
 Training uses two hidden layers of 1,000 ReLU units, SGD with momentum 0.8, a learning rate of 0.0001 and 100 epochs. The original seed is unknown. Fresh results can vary with initialization, hardware and library versions. The model, trial scores and charts go to `out/paper/train/`, separately from the replay.
 
-For the full Table 1 search, run `python paper_experiment.py grid --seed 2021`. This fits 135 models and can take hours. It selects the lowest validation RMSE and writes results to `out/paper/grid/`.
+For the full Table 1 search, replace `train` with `grid`. This fits 135 models and can take hours. It selects the lowest validation RMSE and writes results to `out/paper/grid/`.
 
 ## What I learned after publication
 
@@ -82,6 +86,6 @@ I see the contribution as a case study of this combination of indicators and a n
 
 Timothy Julian, Theodorus Devrison, Varian Anora and Kristien Margi Suryaningrum (2023). [Stock Price Prediction Model Using Deep Learning Optimization Based on Technical Analysis Indicators](https://doi.org/10.1016/j.procs.2023.10.601). *Procedia Computer Science*, 227, 939–947. See [CITATION.cff](CITATION.cff) for machine-readable metadata.
 
-Run `python -m unittest discover -s tests -v` for the offline checks. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a reproduction issue or propose a change.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a reproduction issue or propose a change.
 
 The source code uses the [BSD 3-Clause License](LICENSE). The [article](https://www.sciencedirect.com/science/article/pii/S1877050923017684) has its own CC BY-NC-ND 4.0 license. Yahoo Finance data is downloaded locally and remains subject to the provider’s terms.
