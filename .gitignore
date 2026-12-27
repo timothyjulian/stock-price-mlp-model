@@ -1,3 +1,9 @@
+# Keep local runs and IDE settings out of new commits.
+/.idea/
+/model/
+/predict/*.csv
+/XYZ*.csv
+
 # Created by https://www.toptal.com/developers/gitignore/api/python,pycharm,jupyternotebooks
 # Edit at https://www.toptal.com/developers/gitignore?templates=python,pycharm,jupyternotebooks
 

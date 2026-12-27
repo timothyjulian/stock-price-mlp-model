@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this reconstruction, please cite the research article below."
+type: software
+title: "Stock price prediction with a multilayer perceptron and technical indicators"
+authors:
+  - family-names: Julian
+    given-names: Timothy
+license: BSD-3-Clause
+repository-code: "https://github.com/timothyjulian/stock-price-mlp-model"
+preferred-citation:
+  type: article
+  title: "Stock Price Prediction Model Using Deep Learning Optimization Based on Technical Analysis Indicators"
+  authors:
+    - family-names: Julian
+      given-names: Timothy
+    - family-names: Devrison
+      given-names: Theodorus
+    - family-names: Anora
+      given-names: Varian
+    - family-names: Suryaningrum
+      given-names: Kristien Margi
+  journal: Procedia Computer Science
+  year: 2023
+  volume: 227
+  start: 939
+  end: 947
+  doi: "10.1016/j.procs.2023.10.601"
